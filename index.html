@@ -1419,35 +1419,69 @@
             starterBtnA.addEventListener('click', function () {
                 unlockAudio();
                 state.startingTeam = 'A';
-                playTone(660, 0.05, 'sine', 0.14);
+                playTone(620, 0.06, 'triangle', 0.16);
                 renderHomeUI();
             });
 
             starterBtnB.addEventListener('click', function () {
                 unlockAudio();
                 state.startingTeam = 'B';
-                playTone(660, 0.05, 'sine', 0.14);
+                playTone(620, 0.06, 'triangle', 0.16);
                 renderHomeUI();
             });
 
-            // ==================================================================
-            // 7. TIMER ENGINE & DYNAMIC CARD-STATE BACKGROUNDS
-            // ==================================================================
             function updateBodyStateClass(safeRem) {
                 var body = document.body;
                 body.classList.remove('mode-ready', 'mode-running', 'mode-paused', 'mode-urgent', 'time-expired');
-                if (screenGame.style.display !== 'flex') return;
-
-                if (state.status === 'expired') {
-                    body.classList.add('time-expired');
-                } else if (state.status === 'running' && safeRem <= 5) {
-                    body.classList.add('mode-urgent');
+                if (state.status === 'ready') {
+                    body.classList.add('mode-ready');
                 } else if (state.status === 'running') {
-                    body.classList.add('mode-running');
+                    if (safeRem <= 5) {
+                        body.classList.add('mode-urgent');
+                    } else {
+                        body.classList.add('mode-running');
+                    }
                 } else if (state.status === 'paused') {
                     body.classList.add('mode-paused');
-                } else {
-                    body.classList.add('mode-ready');
+                } else if (state.status === 'expired') {
+                    body.classList.add('time-expired');
+                }
+            }
+
+            function playCountdownTick(secondsLeft) {
+                var sec = secondsLeft || 5;
+                // Rising urgency & sharper, louder pitch as countdown approaches 0 (5 -> 4 -> 3 -> 2 -> 1)
+                var freqMap = { 5: 880, 4: 932, 3: 988, 2: 1175, 1: 1319 };
+                var freq = freqMap[sec] || 940;
+                var vol = (sec <= 2) ? 0.38 : 0.3;
+                var dur = (sec <= 2) ? 0.14 : 0.1;
+                playTone(freq, dur, 'triangle', vol);
+                setTimeout(function () {
+                    playTone(freq * 1.02, dur * 0.6, 'sine', vol * 0.6);
+                }, 40);
+            }
+
+            function playCelebratoryBuzzer() {
+                // Classic loud, unmistakable ~2-second game-show end-of-turn alarm / ring sequence
+                if (state.muted) return;
+                var ringPattern = [
+                    { t: 0,    f: 523.25, d: 0.22, v: 0.38, type: 'sawtooth' },
+                    { t: 0,    f: 1046.5, d: 0.22, v: 0.24, type: 'square' },
+                    { t: 220,  f: 440.00, d: 0.22, v: 0.38, type: 'sawtooth' },
+                    { t: 220,  f: 880.00, d: 0.22, v: 0.24, type: 'square' },
+                    { t: 460,  f: 523.25, d: 0.22, v: 0.38, type: 'sawtooth' },
+                    { t: 460,  f: 1046.5, d: 0.22, v: 0.24, type: 'square' },
+                    { t: 700,  f: 440.00, d: 0.22, v: 0.38, type: 'sawtooth' },
+                    { t: 700,  f: 880.00, d: 0.22, v: 0.24, type: 'square' },
+                    { t: 960,  f: 349.23, d: 1.05, v: 0.42, type: 'sawtooth' },
+                    { t: 960,  f: 174.61, d: 1.05, v: 0.36, type: 'square' }
+                ];
+                for (var i = 0; i < ringPattern.length; i++) {
+                    (function (note) {
+                        setTimeout(function () {
+                            playTone(note.f, note.d, note.type, note.v);
+                        }, note.t);
+                    })(ringPattern[i]);
                 }
             }
 
@@ -1573,7 +1607,7 @@
                     var ceilSec = Math.ceil(state.remainingSeconds);
                     if (ceilSec <= 5 && ceilSec >= 1 && ceilSec !== state.lastBeepSecond) {
                         state.lastBeepSecond = ceilSec;
-                        playCountdownTick();
+                        playCountdownTick(ceilSec);
                     }
 
                     if (state.remainingSeconds <= 0) {
@@ -1646,7 +1680,7 @@
                 } else if (state.status === 'expired') {
                     var nextTeam = (state.activeTeam === 'A') ? 'B' : 'A';
                     setupTurn(nextTeam, true);
-                    playTone(620, 0.09, 'triangle', 0.2);
+                    startTurn();
                 }
             });
 
@@ -1664,7 +1698,7 @@
                 }
                 var nextTeam = (state.activeTeam === 'A') ? 'B' : 'A';
                 setupTurn(nextTeam, true);
-                playTone(620, 0.09, 'triangle', 0.2);
+                startTurn();
             });
 
             function toggleMute() {
