@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="#FFD0E5">
+    <title>מרוץ הפונפונים</title>
+
+    <!-- Non-blocking Google Font Rubik with immediate system Hebrew fallback -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+
+    <style>
+        /* ==========================================================================
+           DESIGN TOKENS & CARD-GAME AESTHETIC (Inspired by user's Illustrator cards)
+           ========================================================================== */
+        :root {
+            --ink: #1A1A2E;
+            --ink-secondary: #334155;
+            --ink-muted: #64748B;
+            --surface: #FFFFFF;
+            --bg-subtle: #F1F5F9;
+
+            /* Bold tactile card borders & cartoon offset shadows */
+            --card-border: 2.5px solid var(--ink);
+            --card-shadow: 0 4px 0 rgba(26, 26, 46, 0.16);
+            --card-shadow-strong: 0 5px 0 var(--ink);
+
+            /* Dynamic Team A (defaults to Pink) */
+            --team-a: #EC6B9A;
+            --team-a-light: #F9A8D4;
+            --team-a-dark: #BE185D;
+            --team-a-tint: #FFF0F6;
+            --team-a-border: #EC6B9A;
+
+            /* Dynamic Team B (defaults to Blue) */
+            --team-b: #0EA5E9;
+            --team-b-light: #7DD3FC;
+            --team-b-dark: #0369A1;
+            --team-b-tint: #F0F9FF;
+            --team-b-border: #0EA5E9;
+
+            /* Pom-Pom Track Colors */
+            --track-pink: #F4B8C4;
+            --track-mint: #78C2C4;
+
+            /* Action Colors */
+            --action-start: #10B981;
+            --action-pause: #F59E0B;
+            --action-danger: #FF3B30;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 12% 14%, #FFF3A3 0%, transparent 45%),
+                radial-gradient(circle at 88% 18%, #FFD0E5 0%, transparent 46%),
+                radial-gradient(circle at 18% 82%, #B8EEFF 0%, transparent 48%),
+                radial-gradient(circle at 85% 86%, #E5D4FF 0%, transparent 50%),
+                #FFF8E7;
+            background-attachment: fixed;
+            color: var(--ink);
+            font-family: 'Rubik', -apple-system, BlinkMacSystemFont, "SF Pro Hebrew", "Segoe UI", Arial, sans-serif;
+            direction: rtl;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            transition: background 0.35s ease;
+        }
+
+        /* Dynamic Game Screen Backgrounds inspired by "ריצה!", "מהירות!", "מעידה!" cards */
+        body.mode-ready {
+            background:
+                radial-gradient(circle at 20% 15%, #FFF3A3 0%, transparent 50%),
+                radial-gradient(circle at 82% 85%, #FFD0E5 0%, transparent 55%),
+                linear-gradient(155deg, #FFF5BA 0%, #FFD6E8 100%);
+        }
+
+        body.mode-running {
+            background:
+                radial-gradient(circle at 15% 20%, #B8EEFF 0%, transparent 50%),
+                radial-gradient(circle at 85% 80%, #E5D4FF 0%, transparent 55%),
+                linear-gradient(155deg, #CCF2FF 0%, #EFE2FF 100%);
+        }
+
+        body.mode-paused {
+            background:
+                radial-gradient(circle at 20% 20%, #FFF3A3 0%, transparent 55%),
+                linear-gradient(155deg, #FFF8CC 0%, #FFE4B5 100%);
+        }
+
+        body.mode-urgent,
+        body.time-expired {
+            background: linear-gradient(155deg, #FF6B52 0%, #FF3B30 100%);
+            animation: cardStumblePulse 1.1s ease-in-out infinite alternate;
+        }
+
+        @keyframes cardStumblePulse {
+            0% { filter: brightness(1); }
+            100% { filter: brightness(1.06); }
+        }
+
+        /* Decorative Fuzzy Pom-Poms & Hand-Drawn Speed Lines */
+        .bg-doodle-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .bg-pom {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.48;
+            box-shadow: inset -5px -7px 14px rgba(26, 26, 46, 0.08), inset 5px 5px 12px rgba(255, 255, 255, 0.7);
+        }
+
+        .bg-pom.p1 { width: 100px; height: 100px; background: #FFF3A3; top: -22px; right: -22px; }
+        .bg-pom.p2 { width: 80px; height: 80px; background: #FFD0E5; top: 18%; left: -24px; }
+        .bg-pom.p3 { width: 112px; height: 112px; background: #B8EEFF; bottom: 16%; right: -34px; }
+        .bg-pom.p4 { width: 92px; height: 92px; background: #E5D4FF; bottom: -22px; left: 8%; }
+
+        body.mode-urgent .bg-pom,
+        body.time-expired .bg-pom {
+            opacity: 0.18;
+            background: #FFFFFF;
+        }
+
+        /* ==========================================================================
+           SCREENS LAYOUT
+           ========================================================================== */
+        #screen-home,
+        #screen-game {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 460px;
+            min-height: 100vh;
+            margin: 0 auto;
+        }
+
+        #screen-home {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 16px 16px 26px;
+            gap: 14px;
+        }
+
+        #screen-game {
+            display: none;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 14px 16px 24px;
+            gap: 11px;
+        }
+
+        /* ==========================================================================
+           HOME SCREEN: BOLD CARD-STYLE HEADER
+           ========================================================================== */
+        .home-header {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 52px;
+            padding: 4px 0;
+        }
+
+        .title-badge-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+            border: var(--card-border);
+            border-radius: 999px;
+            padding: 6px 20px;
+            box-shadow: var(--card-shadow);
+        }
+
+        .home-title {
+            font-size: 25px;
+            font-weight: 900;
+            color: var(--ink);
+            letter-spacing: -0.4px;
+            text-align: center;
+        }
+
+        .icon-circle-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background-color: var(--surface);
+            border: var(--card-border);
+            box-shadow: var(--card-shadow);
+            color: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .home-header .icon-circle-btn {
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .home-header .icon-circle-btn:active {
+            transform: translateY(calc(-50% + 2px));
+            box-shadow: 0 1px 0 rgba(26, 26, 46, 0.2);
+        }
+
+        .icon-circle-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(26, 26, 46, 0.2);
+        }
+
+        .pom-hero-banner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .mini-pom-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            padding: 4px 11px;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--ink);
+            box-shadow: 0 2px 0 rgba(26, 26, 46, 0.14);
+        }
+
+        .mini-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 1.5px solid var(--ink);
+            display: inline-block;
+        }
+
+        /* ==========================================================================
+           HOME SCREEN: ELEVATED GAME-CARD SETUP
+           ========================================================================== */
+        .setup-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .setup-card {
+            background-color: var(--surface);
+            border: 3px solid var(--ink);
+            border-radius: 24px;
+            padding: 15px;
+            box-shadow: 0 5px 0 rgba(26, 26, 46, 0.18);
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .setup-card.card-a {
+            box-shadow: 0 5px 0 var(--team-a);
+        }
+
+        .setup-card.card-b {
+            box-shadow: 0 5px 0 var(--team-b);
+        }
+
+        .team-header-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .team-badge-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid var(--ink);
+            flex-shrink: 0;
+        }
+
+        .team-input {
+            width: 100%;
+            background-color: var(--bg-subtle);
+            border: 2px solid var(--ink);
+            border-radius: 14px;
+            padding: 9px 12px;
+            font-family: inherit;
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--ink);
+            outline: none;
+            transition: background-color 0.15s ease;
+        }
+
+        .team-input:focus {
+            background-color: #FFFFFF;
+        }
+
+        .fixed-rule-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 9px 13px;
+            border-radius: 14px;
+            font-size: 14px;
+            font-weight: 800;
+            border: 2px solid var(--ink);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .fixed-rule-row.a {
+            background-color: var(--team-a-tint);
+            color: var(--ink);
+        }
+
+        .fixed-rule-row.b {
+            background-color: var(--team-b-tint);
+            color: var(--ink);
+        }
+
+        /* 3-Color Pom-Pom Character Picker */
+        .color-picker-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            background-color: var(--bg-subtle);
+            padding: 5px;
+            border-radius: 16px;
+            border: 2px solid rgba(26, 26, 46, 0.12);
+        }
+
+        .color-pill-btn {
+            border: 2px solid transparent;
+            background: transparent;
+            border-radius: 12px;
+            padding: 9px 6px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--ink-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.14s ease;
+        }
+
+        .color-pill-btn:active {
+            transform: scale(0.95);
+        }
+
+        .color-pom-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid var(--ink);
+            flex-shrink: 0;
+        }
+
+        .color-pill-btn.active {
+            background-color: #FFFFFF;
+            color: var(--ink);
+            border: 2px solid var(--ink);
+            box-shadow: 0 3px 0 rgba(26, 26, 46, 0.18);
+        }
+
+        /* Starting Team Card */
+        .starter-card {
+            background-color: var(--surface);
+            border: 3px solid var(--ink);
+            border-radius: 22px;
+            padding: 11px 14px;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .starter-label {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--ink);
+            white-space: nowrap;
+        }
+
+        .starter-pills {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background-color: var(--bg-subtle);
+            padding: 4px;
+            border-radius: 14px;
+            border: 2px solid rgba(26, 26, 46, 0.12);
+            flex: 1;
+            max-width: 245px;
+        }
+
+        .starter-btn {
+            border: 2px solid transparent;
+            background: transparent;
+            border-radius: 10px;
+            padding: 9px 10px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--ink-secondary);
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: all 0.14s ease;
+        }
+
+        .starter-btn.selected-a {
+            background-color: var(--team-a);
+            color: #FFFFFF;
+            border-color: var(--ink);
+            box-shadow: 0 2px 0 var(--ink);
+        }
+
+        .starter-btn.selected-b {
+            background-color: var(--team-b);
+            color: #FFFFFF;
+            border-color: var(--ink);
+            box-shadow: 0 2px 0 var(--ink);
+        }
+
+        /* Primary Start Game CTA */
+        .start-game-cta {
+            width: 100%;
+            border: 3px solid var(--ink);
+            border-radius: 22px;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #FACC15 0%, #F472B6 100%);
+            color: var(--ink);
+            font-family: inherit;
+            font-size: 22px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 6px 0 var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .start-game-cta:active {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 var(--ink);
+        }
+
+        /* ==========================================================================
+           ACTIVE TIMER SCREEN: TOP BAR & TEAM STRIP
+           ========================================================================== */
+        .game-top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            min-height: 44px;
+        }
+
+        .home-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background-color: var(--surface);
+            border: var(--card-border);
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--ink);
+            box-shadow: var(--card-shadow);
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .home-pill-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(26, 26, 46, 0.2);
+        }
+
+        .turn-indicator-pill {
+            background-color: var(--surface);
+            border: var(--card-border);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 900;
+            color: var(--ink);
+            box-shadow: var(--card-shadow);
+        }
+
+        .teams-strip {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .strip-card {
+            background-color: var(--surface);
+            border: 2.5px solid var(--ink);
+            border-radius: 18px;
+            padding: 9px 11px;
+            box-shadow: 0 3px 0 rgba(26, 26, 46, 0.14);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            opacity: 0.82;
+            transition: all 0.2s ease;
+        }
+
+        .strip-card.active-a {
+            opacity: 1;
+            background-color: var(--team-a-tint);
+            border-color: var(--ink);
+            box-shadow: 0 5px 0 var(--team-a);
+        }
+
+        .strip-card.active-b {
+            opacity: 1;
+            background-color: var(--team-b-tint);
+            border-color: var(--ink);
+            box-shadow: 0 5px 0 var(--team-b);
+        }
+
+        .strip-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .strip-name-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .strip-dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            border: 1.5px solid var(--ink);
+            flex-shrink: 0;
+        }
+
+        .strip-dot.a { background-color: var(--team-a); }
+        .strip-dot.b { background-color: var(--team-b); }
+
+        .strip-name {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .strip-time-tag {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--ink-secondary);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .strip-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--ink-muted);
+        }
+
+        .strip-active-pill {
+            font-size: 11px;
+            font-weight: 900;
+            padding: 2px 8px;
+            border-radius: 999px;
+            color: #FFFFFF;
+            border: 1.5px solid var(--ink);
+            visibility: hidden;
+        }
+
+        .strip-card.active-a .strip-active-pill {
+            visibility: visible;
+            background-color: var(--team-a);
+        }
+
+        .strip-card.active-b .strip-active-pill {
+            visibility: visible;
+            background-color: var(--team-b);
+        }
+
+        /* ==========================================================================
+           HERO WINDING RACETRACK GAME CARD
+           ========================================================================== */
+        .track-hero-card {
+            position: relative;
+            width: 100%;
+            background: var(--surface);
+            border: 3px solid var(--ink);
+            border-radius: 26px;
+            padding: 9px 9px 11px;
+            box-shadow: 0 6px 0 var(--ink);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .track-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            border-radius: 18px;
+            border: 2px solid var(--ink);
+        }
+
+        .clock-banner {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #FFFFFF;
+            border: 2.5px solid var(--ink);
+            border-radius: 18px;
+            padding: 8px 14px;
+            box-shadow: 0 3px 0 rgba(26, 26, 46, 0.14);
+        }
+
+        .clock-team-info {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .clock-team-label {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .clock-status-pill {
+            display: inline-block;
+            width: fit-content;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--ink);
+            background-color: #FFF3A3;
+            border: 1.5px solid var(--ink);
+            padding: 2px 10px;
+            border-radius: 999px;
+        }
+
+        .clock-status-pill.running {
+            background-color: #B8EEFF;
+        }
+
+        .clock-status-pill.paused {
+            background-color: #FDE68A;
+        }
+
+        .clock-status-pill.expired {
+            background-color: #FF3B30;
+            color: #FFFFFF;
+        }
+
+        .clock-digits {
+            display: flex;
+            align-items: baseline;
+            direction: ltr;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+
+        .clock-whole {
+            font-size: 46px;
+            font-weight: 900;
+            color: var(--ink);
+            letter-spacing: -1.5px;
+        }
+
+        .clock-tenths {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--ink-muted);
+            margin-left: 1px;
+        }
+
+        .clock-digits.urgent .clock-whole,
+        .clock-digits.urgent .clock-tenths {
+            color: var(--action-danger);
+        }
+
+        /* ==========================================================================
+           CONTINUOUS PROGRESS BAR
+           ========================================================================== */
+        .progress-card {
+            background-color: var(--surface);
+            border: var(--card-border);
+            border-radius: 18px;
+            padding: 9px 14px;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--ink);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 12px;
+            background-color: #E2E8F0;
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 100%;
+            background-color: var(--team-a);
+            border-radius: 999px;
+            transition: background-color 0.2s ease;
+        }
+
+        /* ==========================================================================
+           THUMB-FRIENDLY BOTTOM CONTROLS
+           ========================================================================== */
+        .controls-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .main-control-btn {
+            width: 100%;
+            border: 3px solid var(--ink);
+            border-radius: 22px;
+            padding: 16px 20px;
+            font-family: inherit;
+            font-size: 21px;
+            font-weight: 900;
+            color: #FFFFFF;
+            background: linear-gradient(135deg, #34D399 0%, #10B981 100%);
+            box-shadow: 0 5px 0 var(--ink);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .main-control-btn.mode-pause {
+            background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%);
+            color: var(--ink);
+        }
+
+        .main-control-btn.mode-next {
+            background: linear-gradient(135deg, #FACC15 0%, #F472B6 100%);
+            color: var(--ink);
+        }
+
+        .main-control-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 var(--ink);
+        }
+
+        .secondary-controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .sub-control-btn {
+            background-color: var(--surface);
+            border: var(--card-border);
+            border-radius: 16px;
+            padding: 12px 12px;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--ink);
+            box-shadow: var(--card-shadow);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .sub-control-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(26, 26, 46, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Decorative Pastel Pom-Poms & Hand-Drawn Speed Lines -->
+    <div class="bg-doodle-layer" aria-hidden="true">
+        <div class="bg-pom p1"></div>
+        <div class="bg-pom p2"></div>
+        <div class="bg-pom p3"></div>
+        <div class="bg-pom p4"></div>
+    </div>
+
+    <!-- ======================================================================
+         1. HOME / SETUP SCREEN
+         ====================================================================== -->
+    <main id="screen-home">
+        <header class="home-header">
+            <div class="title-badge-wrap">
+                <!-- Hand-drawn speed-line doodle accent -->
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" stroke-width="2.5" stroke-linecap="round">
+                    <line x1="3" y1="8" x2="11" y2="8"/>
+                    <line x1="1" y1="12" x2="14" y2="12"/>
+                    <line x1="4" y1="16" x2="10" y2="16"/>
+                </svg>
+                <h1 class="home-title">מרוץ הפונפונים</h1>
+            </div>
+            <button type="button" id="home-sound-btn" class="icon-circle-btn" aria-label="השתק או הפעל צליל">🔊</button>
+        </header>
+
+        <section class="setup-stack">
+            <!-- Team A Setup Card -->
+            <div class="setup-card card-a" id="setup-card-a">
+                <div class="team-header-row">
+                    <span class="team-badge-dot" id="badge-dot-a"></span>
+                    <input type="text" id="input-team-a" class="team-input" value="קבוצה א׳" maxlength="16" aria-label="שם קבוצה א׳">
+                </div>
+                <div class="fixed-rule-row a" id="fixed-rule-a">
+                    <span>3 שחקנים · 30 שניות</span>
+                    <span id="team-a-color-label">זחל ורוד</span>
+                </div>
+                <div class="color-picker-row" id="color-picker-a" role="group" aria-label="בחירת צבע זחל לקבוצה א׳">
+                    <button type="button" class="color-pill-btn" data-team="A" data-color="yellow">
+                        <span class="color-pom-dot" style="background:#F5B700;"></span>
+                        <span>צהוב</span>
+                    </button>
+                    <button type="button" class="color-pill-btn active" data-team="A" data-color="pink">
+                        <span class="color-pom-dot" style="background:#EC6B9A;"></span>
+                        <span>ורוד</span>
+                    </button>
+                    <button type="button" class="color-pill-btn" data-team="A" data-color="blue">
+                        <span class="color-pom-dot" style="background:#0EA5E9;"></span>
+                        <span>כחול</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Team B Setup Card -->
+            <div class="setup-card card-b" id="setup-card-b">
+                <div class="team-header-row">
+                    <span class="team-badge-dot" id="badge-dot-b"></span>
+                    <input type="text" id="input-team-b" class="team-input" value="קבוצה ב׳" maxlength="16" aria-label="שם קבוצה ב׳">
+                </div>
+                <div class="fixed-rule-row b" id="fixed-rule-b">
+                    <span>3 שחקנים · 30 שניות</span>
+                    <span id="team-b-color-label">זחל כחול</span>
+                </div>
+                <div class="color-picker-row" id="color-picker-b" role="group" aria-label="בחירת צבע זחל לקבוצה ב׳">
+                    <button type="button" class="color-pill-btn" data-team="B" data-color="yellow">
+                        <span class="color-pom-dot" style="background:#F5B700;"></span>
+                        <span>צהוב</span>
+                    </button>
+                    <button type="button" class="color-pill-btn" data-team="B" data-color="pink">
+                        <span class="color-pom-dot" style="background:#EC6B9A;"></span>
+                        <span>ורוד</span>
+                    </button>
+                    <button type="button" class="color-pill-btn active" data-team="B" data-color="blue">
+                        <span class="color-pom-dot" style="background:#0EA5E9;"></span>
+                        <span>כחול</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Starting Team Selector Card -->
+            <div class="starter-card">
+                <span class="starter-label">מי מתחילה?</span>
+                <div class="starter-pills">
+                    <button type="button" id="starter-btn-a" class="starter-btn selected-a">קבוצה א׳</button>
+                    <button type="button" id="starter-btn-b" class="starter-btn">קבוצה ב׳</button>
+                </div>
+            </div>
+        </section>
+
+        <button type="button" id="btn-start-game" class="start-game-cta">
+            <span>התחל משחק</span>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(180deg);">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+        </button>
+    </main>
+
+    <!-- ======================================================================
+         2. ACTIVE TIMER SCREEN
+         ====================================================================== -->
+    <section id="screen-game">
+        <!-- Top Navigation Bar -->
+        <header class="game-top-bar">
+            <button type="button" id="btn-go-home" class="home-pill-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                </svg>
+                <span>מסך בית</span>
+            </button>
+
+            <span id="turn-pill" class="turn-indicator-pill">תור 1</span>
+
+            <button type="button" id="game-sound-btn" class="icon-circle-btn" aria-label="השתק או הפעל צליל">🔊</button>
+        </header>
+
+        <!-- Side-by-Side Team Turn Strip -->
+        <div class="teams-strip">
+            <div id="strip-card-a" class="strip-card active-a">
+                <div class="strip-top">
+                    <div class="strip-name-group">
+                        <span class="strip-dot a"></span>
+                        <span id="strip-name-a" class="strip-name">קבוצה א׳</span>
+                    </div>
+                    <span class="strip-time-tag">30 שנ׳</span>
+                </div>
+                <div class="strip-bottom">
+                    <span id="strip-turns-a">0 תורות הושלמו</span>
+                    <span class="strip-active-pill">בתור</span>
+                </div>
+            </div>
+
+            <div id="strip-card-b" class="strip-card">
+                <div class="strip-top">
+                    <div class="strip-name-group">
+                        <span class="strip-dot b"></span>
+                        <span id="strip-name-b" class="strip-name">קבוצה ב׳</span>
+                    </div>
+                    <span class="strip-time-tag">30 שנ׳</span>
+                </div>
+                <div class="strip-bottom">
+                    <span id="strip-turns-b">0 תורות הושלמו</span>
+                    <span class="strip-active-pill">בתור</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hero Winding Pom-Pom Racetrack Game Card -->
+        <div class="track-hero-card">
+            <svg class="track-svg" viewBox="0 0 400 265" role="img" aria-label="מסלול מרוץ הפונפונים">
+                <defs>
+                    <linearGradient id="board-bg-grad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#FFF7C2"/>
+                        <stop offset="48%" stop-color="#FFDCEB"/>
+                        <stop offset="100%" stop-color="#CCF1F7"/>
+                    </linearGradient>
+                    <filter id="pom-fuzz" x="-30%" y="-30%" width="160%" height="160%">
+                        <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="2" result="noise"/>
+                        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.8" xChannelSelector="R" yChannelSelector="G"/>
+                    </filter>
+                    <radialGradient id="cat-grad-yellow" cx="35%" cy="32%" r="68%">
+                        <stop offset="0%" stop-color="#FEF08A"/>
+                        <stop offset="55%" stop-color="#FACC15"/>
+                        <stop offset="100%" stop-color="#CA8A04"/>
+                    </radialGradient>
+                    <radialGradient id="cat-grad-pink" cx="35%" cy="32%" r="68%">
+                        <stop offset="0%" stop-color="#FCE7F3"/>
+                        <stop offset="55%" stop-color="#F472B6"/>
+                        <stop offset="100%" stop-color="#DB2777"/>
+                    </radialGradient>
+                    <radialGradient id="cat-grad-blue" cx="35%" cy="32%" r="68%">
+                        <stop offset="0%" stop-color="#E0F2FE"/>
+                        <stop offset="55%" stop-color="#38BDF8"/>
+                        <stop offset="100%" stop-color="#0284C7"/>
+                    </radialGradient>
+                </defs>
+
+                <!-- Pastel Card Board Base -->
+                <rect x="0" y="0" width="400" height="265" fill="url(#board-bg-grad)"/>
+
+                <!-- Decorative Pom-Poms & Pipe-Cleaner Swirls -->
+                <g opacity="0.95">
+                    <circle cx="38" cy="215" r="15" fill="#FEF08A"/>
+                    <circle cx="62" cy="232" r="13" fill="#FDE047"/>
+                    <circle cx="358" cy="222" r="14" fill="#FEF08A"/>
+                    <circle cx="332" cy="238" r="12" fill="#FDE047"/>
+                    <circle cx="132" cy="110" r="13" fill="#7DD3FC"/>
+                    <circle cx="150" cy="100" r="11" fill="#BAE6FD"/>
+                    <circle cx="282" cy="158" r="15" fill="#2A9D9D"/>
+                    <circle cx="304" cy="146" r="12" fill="#78C2C4"/>
+                    <circle cx="328" cy="54" r="13" fill="#FBCFE8"/>
+                    <circle cx="352" cy="68" r="10" fill="#C4B5FD"/>
+                    <circle cx="60" cy="52" r="12" fill="#C4B5FD"/>
+                    <circle cx="212" cy="58" r="10" fill="#93C5FD"/>
+                    <path d="M 30 165 Q 18 150 32 142 Q 44 136 36 122" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="36" cy="122" r="6.5" fill="#C4B5FD"/>
+                    <path d="M 366 130 Q 380 116 368 106 Q 356 98 364 84" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="364" cy="84" r="6.5" fill="#C4B5FD"/>
+                </g>
+
+                <!-- Winding S-Curve Path Outline (Ink Border) -->
+                <path id="track-center-path"
+                    d="M 55 48 C 120 12, 185 12, 225 65 C 258 108, 175 125, 118 118 C 58 112, 48 188, 118 202 C 185 215, 225 148, 285 148 C 345 148, 360 202, 310 228"
+                    fill="none" stroke="#1A1A2E" stroke-width="34" stroke-linecap="butt"/>
+
+                <!-- Alternating Pastel Pink (#F4B8C4) & Mint-Teal (#78C2C4) Stripes -->
+                <g id="track-stripes"></g>
+
+                <!-- Fuzzy Handmade Pom-Pom Caterpillar Character -->
+                <g id="runner" transform="translate(55, 48)">
+                    <!-- Single slightly curved black arm/hand on each side (back/left & front/right) -->
+                    <path d="M -26 0 Q -33 2 -36 -5" fill="none" stroke="#1A1A2E" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M 15 0 Q 22 -2 25 -8" fill="none" stroke="#1A1A2E" stroke-width="2.2" stroke-linecap="round"/>
+
+                    <!-- 3 Fuzzy Pom-Pom Body Segments -->
+                    <g filter="url(#pom-fuzz)">
+                        <circle id="cat-body-3" cx="-18" cy="0" r="10.2" fill="url(#cat-grad-pink)" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.7"/>
+                    </g>
+                    <g filter="url(#pom-fuzz)">
+                        <circle id="cat-body-2" cx="-6" cy="0" r="10.8" fill="url(#cat-grad-pink)" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.7"/>
+                    </g>
+                    <g filter="url(#pom-fuzz)">
+                        <circle id="cat-body-1" cx="6" cy="0" r="11.2" fill="url(#cat-grad-pink)" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.7"/>
+                    </g>
+                </g>
+            </svg>
+
+            <!-- Prominent Digital Clock Banner -->
+            <div class="clock-banner">
+                <div class="clock-team-info">
+                    <span id="infield-team-name" class="clock-team-label">קבוצה א׳</span>
+                    <span id="infield-status" class="clock-status-pill">זה הזמן להתקדם</span>
+                </div>
+                <div id="infield-clock-row" class="clock-digits">
+                    <span id="clock-whole" class="clock-whole">30</span>
+                    <span id="clock-tenths" class="clock-tenths">.0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Continuous Horizontal Progress Bar -->
+        <div class="progress-card">
+            <div class="progress-header">
+                <span>התקדמות התור</span>
+                <span id="progress-text">30 / 30 שניות</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div id="progress-fill" class="progress-bar-fill"></div>
+            </div>
+        </div>
+
+        <!-- Thumb-Friendly Bottom Controls -->
+        <div class="controls-stack">
+            <button type="button" id="btn-main-control" class="main-control-btn">
+                <span id="main-control-icon">▶</span>
+                <span id="main-control-label">התחל תור</span>
+            </button>
+
+            <div class="secondary-controls-grid">
+                <button type="button" id="btn-reset-turn" class="sub-control-btn">
+                    <span>↺</span>
+                    <span>איפוס תור</span>
+                </button>
+                <button type="button" id="btn-switch-turn" class="sub-control-btn">
+                    <span>⇄</span>
+                    <span>העבר תור</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ==================================================================
+            // 1. APPLICATION STATE (FIXED 3 PLAYERS = 30 SECONDS PER TEAM)
+            // ==================================================================
+            var TURN_SECONDS = 30;
+
+            var COLOR_PALETTE = {
+                yellow: {
+                    name: 'צהוב',
+                    label: 'זחל צהוב',
+                    main: '#F5B700',
+                    light: '#FDE047',
+                    dark: '#B45309',
+                    tint: '#FEF9C3'
+                },
+                pink: {
+                    name: 'ורוד',
+                    label: 'זחל ורוד',
+                    main: '#EC6B9A',
+                    light: '#F9A8D4',
+                    dark: '#BE185D',
+                    tint: '#FFF0F6'
+                },
+                blue: {
+                    name: 'כחול',
+                    label: 'זחל כחול',
+                    main: '#0EA5E9',
+                    light: '#7DD3FC',
+                    dark: '#0369A1',
+                    tint: '#F0F9FF'
+                }
+            };
+
+            var state = {
+                teamAName: 'קבוצה א׳',
+                teamBName: 'קבוצה ב׳',
+                teamAColor: 'pink',
+                teamBColor: 'blue',
+                startingTeam: 'A',
+                activeTeam: 'A',
+                turnNumber: 1,
+                completedTurnsA: 0,
+                completedTurnsB: 0,
+                totalSeconds: TURN_SECONDS,
+                remainingSeconds: TURN_SECONDS,
+                status: 'ready', // 'ready' | 'running' | 'paused' | 'expired'
+                muted: false,
+                lastFrameTime: null,
+                rafId: null,
+                lastBeepSecond: null
+            };
+
+            // ==================================================================
+            // 2. DOM REFERENCES
+            // ==================================================================
+            var screenHome = document.getElementById('screen-home');
+            var screenGame = document.getElementById('screen-game');
+            var homeSoundBtn = document.getElementById('home-sound-btn');
+            var gameSoundBtn = document.getElementById('game-sound-btn');
+
+            var inputTeamA = document.getElementById('input-team-a');
+            var inputTeamB = document.getElementById('input-team-b');
+            var teamAColorLabel = document.getElementById('team-a-color-label');
+            var teamBColorLabel = document.getElementById('team-b-color-label');
+            var starterBtnA = document.getElementById('starter-btn-a');
+            var starterBtnB = document.getElementById('starter-btn-b');
+            var btnStartGame = document.getElementById('btn-start-game');
+
+            var btnGoHome = document.getElementById('btn-go-home');
+            var turnPill = document.getElementById('turn-pill');
+
+            var stripCardA = document.getElementById('strip-card-a');
+            var stripCardB = document.getElementById('strip-card-b');
+            var stripNameA = document.getElementById('strip-name-a');
+            var stripNameB = document.getElementById('strip-name-b');
+            var stripTurnsA = document.getElementById('strip-turns-a');
+            var stripTurnsB = document.getElementById('strip-turns-b');
+
+            var trackStripesGroup = document.getElementById('track-stripes');
+            var trackCenterPath = document.getElementById('track-center-path');
+            var runner = document.getElementById('runner');
+            var catBody1 = document.getElementById('cat-body-1');
+            var catBody2 = document.getElementById('cat-body-2');
+            var catBody3 = document.getElementById('cat-body-3');
+
+            var infieldTeamName = document.getElementById('infield-team-name');
+            var infieldClockRow = document.getElementById('infield-clock-row');
+            var clockWhole = document.getElementById('clock-whole');
+            var clockTenths = document.getElementById('clock-tenths');
+            var infieldStatus = document.getElementById('infield-status');
+
+            var progressText = document.getElementById('progress-text');
+            var progressFill = document.getElementById('progress-fill');
+
+            var btnMainControl = document.getElementById('btn-main-control');
+            var mainControlIcon = document.getElementById('main-control-icon');
+            var mainControlLabel = document.getElementById('main-control-label');
+            var btnResetTurn = document.getElementById('btn-reset-turn');
+            var btnSwitchTurn = document.getElementById('btn-switch-turn');
+
+            // ==================================================================
+            // 3. BUILD ALTERNATING PASTEL PINK & MINT-TEAL TRACK STRIPES
+            // ==================================================================
+            var laneTotalLength = 0;
+
+            function buildPomPomTrack() {
+                try {
+                    laneTotalLength = trackCenterPath.getTotalLength();
+                    var stripeCount = 26;
+                    var segLen = laneTotalLength / stripeCount;
+                    var svgNS = 'http://www.w3.org/2000/svg';
+                    trackStripesGroup.innerHTML = '';
+
+                    for (var i = 0; i < stripeCount; i++) {
+                        var pathEl = document.createElementNS(svgNS, 'path');
+                        pathEl.setAttribute('d', trackCenterPath.getAttribute('d'));
+                        pathEl.setAttribute('fill', 'none');
+                        pathEl.setAttribute('stroke', (i % 2 === 0) ? '#78C2C4' : '#F4B8C4');
+                        pathEl.setAttribute('stroke-width', '28');
+                        pathEl.setAttribute('stroke-linecap', 'butt');
+                        pathEl.setAttribute('stroke-dasharray', (segLen + 0.8).toFixed(2) + ' ' + laneTotalLength.toFixed(2));
+                        pathEl.setAttribute('stroke-dashoffset', (-(i * segLen)).toFixed(2));
+                        trackStripesGroup.appendChild(pathEl);
+                    }
+                } catch (e) {}
+            }
+
+            // ==================================================================
+            // 4. WEB AUDIO API SOUND ENGINE (iOS Safari Safe)
+            // ==================================================================
+            var audioCtx = null;
+
+            function unlockAudio() {
+                try {
+                    var AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return;
+                    if (!audioCtx) audioCtx = new AC();
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                } catch (e) {}
+            }
+
+            function playTone(freq, duration, type, volume) {
+                if (state.muted) return;
+                try {
+                    unlockAudio();
+                    if (!audioCtx) return;
+                    var now = audioCtx.currentTime;
+                    var osc = audioCtx.createOscillator();
+                    var gain = audioCtx.createGain();
+                    osc.type = type || 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(volume || 0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {}
+            }
+
+            function playStartChime() {
+                playTone(587.33, 0.11, 'triangle', 0.22);
+                setTimeout(function () {
+                    playTone(880.0, 0.18, 'triangle', 0.22);
+                }, 90);
+            }
+
+            function playCountdownTick() {
+                playTone(940, 0.065, 'sine', 0.24);
+            }
+
+            function playCelebratoryBuzzer() {
+                playTone(392.0, 0.16, 'sawtooth', 0.24);
+                setTimeout(function () {
+                    playTone(329.63, 0.16, 'sawtooth', 0.24);
+                }, 140);
+                setTimeout(function () {
+                    playTone(261.63, 0.42, 'sawtooth', 0.28);
+                }, 280);
+            }
+
+            // ==================================================================
+            // 5. SCREEN WAKE LOCK API (Keeps iPhone screen awake while running)
+            // ==================================================================
+            var wakeLock = null;
+
+            function requestWakeLock() {
+                try {
+                    if ('wakeLock' in navigator && !wakeLock) {
+                        navigator.wakeLock.request('screen').then(function (lock) {
+                            wakeLock = lock;
+                            wakeLock.addEventListener('release', function () {
+                                wakeLock = null;
+                            });
+                        }).catch(function () {});
+                    }
+                } catch (e) {}
+            }
+
+            function releaseWakeLock() {
+                try {
+                    if (wakeLock) {
+                        wakeLock.release().catch(function () {});
+                        wakeLock = null;
+                    }
+                } catch (e) {}
+            }
+
+            // ==================================================================
+            // 6. HOME SCREEN UI SYNCHRONIZATION
+            // ==================================================================
+            function applyDynamicTeamThemeVars() {
+                var root = document.documentElement.style;
+                var palA = COLOR_PALETTE[state.teamAColor];
+                var palB = COLOR_PALETTE[state.teamBColor];
+
+                root.setProperty('--team-a', palA.main);
+                root.setProperty('--team-a-light', palA.light);
+                root.setProperty('--team-a-dark', palA.dark);
+                root.setProperty('--team-a-tint', palA.tint);
+                root.setProperty('--team-a-border', palA.main);
+
+                root.setProperty('--team-b', palB.main);
+                root.setProperty('--team-b-light', palB.light);
+                root.setProperty('--team-b-dark', palB.dark);
+                root.setProperty('--team-b-tint', palB.tint);
+                root.setProperty('--team-b-border', palB.main);
+
+                var badgeDotA = document.getElementById('badge-dot-a');
+                var badgeDotB = document.getElementById('badge-dot-b');
+                if (badgeDotA) badgeDotA.style.background = palA.main;
+                if (badgeDotB) badgeDotB.style.background = palB.main;
+            }
+
+            function renderHomeUI() {
+                applyDynamicTeamThemeVars();
+
+                var nameA = inputTeamA.value.trim() || 'קבוצה א׳';
+                var nameB = inputTeamB.value.trim() || 'קבוצה ב׳';
+
+                teamAColorLabel.textContent = COLOR_PALETTE[state.teamAColor].label;
+                teamBColorLabel.textContent = COLOR_PALETTE[state.teamBColor].label;
+
+                var btnsA = document.querySelectorAll('#color-picker-a .color-pill-btn');
+                for (var i = 0; i < btnsA.length; i++) {
+                    var cA = btnsA[i].getAttribute('data-color');
+                    btnsA[i].className = (cA === state.teamAColor) ? 'color-pill-btn active' : 'color-pill-btn';
+                }
+
+                var btnsB = document.querySelectorAll('#color-picker-b .color-pill-btn');
+                for (var j = 0; j < btnsB.length; j++) {
+                    var cB = btnsB[j].getAttribute('data-color');
+                    btnsB[j].className = (cB === state.teamBColor) ? 'color-pill-btn active' : 'color-pill-btn';
+                }
+
+                starterBtnA.textContent = nameA;
+                starterBtnB.textContent = nameB;
+
+                starterBtnA.className = (state.startingTeam === 'A') ? 'starter-btn selected-a' : 'starter-btn';
+                starterBtnB.className = (state.startingTeam === 'B') ? 'starter-btn selected-b' : 'starter-btn';
+            }
+
+            var colorPillBtns = document.querySelectorAll('.color-pill-btn');
+            for (var k = 0; k < colorPillBtns.length; k++) {
+                colorPillBtns[k].addEventListener('click', function () {
+                    unlockAudio();
+                    var team = this.getAttribute('data-team');
+                    var chosen = this.getAttribute('data-color');
+                    if (team === 'A') {
+                        if (chosen === state.teamBColor) state.teamBColor = state.teamAColor;
+                        state.teamAColor = chosen;
+                    } else {
+                        if (chosen === state.teamAColor) state.teamAColor = state.teamBColor;
+                        state.teamBColor = chosen;
+                    }
+                    playTone(680, 0.06, 'triangle', 0.16);
+                    renderHomeUI();
+                });
+            }
+
+            inputTeamA.addEventListener('input', renderHomeUI);
+            inputTeamB.addEventListener('input', renderHomeUI);
+
+            starterBtnA.addEventListener('click', function () {
+                unlockAudio();
+                state.startingTeam = 'A';
+                playTone(660, 0.05, 'sine', 0.14);
+                renderHomeUI();
+            });
+
+            starterBtnB.addEventListener('click', function () {
+                unlockAudio();
+                state.startingTeam = 'B';
+                playTone(660, 0.05, 'sine', 0.14);
+                renderHomeUI();
+            });
+
+            // ==================================================================
+            // 7. TIMER ENGINE & DYNAMIC CARD-STATE BACKGROUNDS
+            // ==================================================================
+            function updateBodyStateClass(safeRem) {
+                var body = document.body;
+                body.classList.remove('mode-ready', 'mode-running', 'mode-paused', 'mode-urgent', 'time-expired');
+                if (screenGame.style.display !== 'flex') return;
+
+                if (state.status === 'expired') {
+                    body.classList.add('time-expired');
+                } else if (state.status === 'running' && safeRem <= 5) {
+                    body.classList.add('mode-urgent');
+                } else if (state.status === 'running') {
+                    body.classList.add('mode-running');
+                } else if (state.status === 'paused') {
+                    body.classList.add('mode-paused');
+                } else {
+                    body.classList.add('mode-ready');
+                }
+            }
+
+            function stopAnimationLoop() {
+                if (state.rafId !== null) {
+                    cancelAnimationFrame(state.rafId);
+                    state.rafId = null;
+                }
+                state.lastFrameTime = null;
+                releaseWakeLock();
+            }
+
+            function setupTurn(teamKey, incrementTurnNumber) {
+                stopAnimationLoop();
+                if (incrementTurnNumber) state.turnNumber += 1;
+
+                state.activeTeam = teamKey;
+                state.totalSeconds = TURN_SECONDS;
+                state.remainingSeconds = TURN_SECONDS;
+                state.status = 'ready';
+                state.lastBeepSecond = null;
+
+                renderGameUI();
+            }
+
+            function positionCaterpillar(elapsedRatio) {
+                var clamped = Math.max(0, Math.min(1, elapsedRatio));
+                try {
+                    if (!laneTotalLength) laneTotalLength = trackCenterPath.getTotalLength();
+                    var d = clamped * laneTotalLength;
+                    var pt = trackCenterPath.getPointAtLength(d);
+                    var ptPrev = trackCenterPath.getPointAtLength(Math.max(0, d - 2));
+                    var ptNext = trackCenterPath.getPointAtLength(Math.min(laneTotalLength, d + 2));
+                    var angle = Math.atan2(ptNext.y - ptPrev.y, ptNext.x - ptPrev.x) * (180 / Math.PI);
+                    runner.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ', ' + pt.y.toFixed(1) + ') rotate(' + angle.toFixed(1) + ')');
+                } catch (e) {}
+            }
+
+            function formatTurnsLabel(count) {
+                return (count === 1) ? 'תור 1 הושלם' : count + ' תורות הושלמו';
+            }
+
+            function renderGameUI() {
+                var isA = (state.activeTeam === 'A');
+                var activeName = isA ? state.teamAName : state.teamBName;
+                var activeColorKey = isA ? state.teamAColor : state.teamBColor;
+                var activeColor = COLOR_PALETTE[activeColorKey].main;
+
+                turnPill.textContent = 'תור ' + state.turnNumber;
+                stripNameA.textContent = state.teamAName;
+                stripNameB.textContent = state.teamBName;
+                stripTurnsA.textContent = formatTurnsLabel(state.completedTurnsA);
+                stripTurnsB.textContent = formatTurnsLabel(state.completedTurnsB);
+
+                stripCardA.className = isA ? 'strip-card active-a' : 'strip-card';
+                stripCardB.className = !isA ? 'strip-card active-b' : 'strip-card';
+
+                var gradId = 'url(#cat-grad-' + activeColorKey + ')';
+                catBody1.setAttribute('fill', gradId);
+                catBody2.setAttribute('fill', gradId);
+                catBody3.setAttribute('fill', gradId);
+                infieldTeamName.textContent = activeName;
+
+                var safeRem = Math.max(0, state.remainingSeconds);
+                updateBodyStateClass(safeRem);
+
+                var parts = safeRem.toFixed(1).split('.');
+                clockWhole.textContent = parts[0];
+                clockTenths.textContent = '.' + parts[1];
+
+                infieldClockRow.className = (safeRem <= 5 || state.status === 'expired')
+                    ? 'clock-digits urgent'
+                    : 'clock-digits';
+
+                if (state.status === 'ready') {
+                    infieldStatus.textContent = 'זה הזמן להתקדם';
+                    infieldStatus.className = 'clock-status-pill';
+                } else if (state.status === 'running') {
+                    infieldStatus.textContent = 'זה הזמן להתקדם';
+                    infieldStatus.className = (safeRem <= 5) ? 'clock-status-pill expired' : 'clock-status-pill running';
+                } else if (state.status === 'paused') {
+                    infieldStatus.textContent = 'מושהה';
+                    infieldStatus.className = 'clock-status-pill paused';
+                } else {
+                    infieldStatus.textContent = 'נגמר הזמן';
+                    infieldStatus.className = 'clock-status-pill expired';
+                }
+
+                var elapsedRatio = (state.totalSeconds - safeRem) / state.totalSeconds;
+                var remainingRatio = safeRem / state.totalSeconds;
+                positionCaterpillar(elapsedRatio);
+
+                progressText.textContent = Math.ceil(safeRem) + ' / ' + state.totalSeconds + ' שניות';
+                progressFill.style.width = Math.max(0, Math.min(100, remainingRatio * 100)).toFixed(2) + '%';
+                progressFill.style.backgroundColor = (safeRem <= 5) ? '#FF3B30' : activeColor;
+
+                if (state.status === 'ready') {
+                    btnMainControl.className = 'main-control-btn';
+                    mainControlIcon.textContent = '▶';
+                    mainControlLabel.textContent = 'התחל תור';
+                } else if (state.status === 'running') {
+                    btnMainControl.className = 'main-control-btn mode-pause';
+                    mainControlIcon.textContent = '⏸';
+                    mainControlLabel.textContent = 'השהה';
+                } else if (state.status === 'paused') {
+                    btnMainControl.className = 'main-control-btn';
+                    mainControlIcon.textContent = '▶';
+                    mainControlLabel.textContent = 'המשך';
+                } else {
+                    btnMainControl.className = 'main-control-btn mode-next';
+                    mainControlIcon.textContent = '⇄';
+                    mainControlLabel.textContent = 'תור הבא';
+                }
+            }
+
+            function animationTick(now) {
+                if (state.status !== 'running') return;
+
+                if (state.lastFrameTime !== null) {
+                    var dt = (now - state.lastFrameTime) / 1000;
+                    state.remainingSeconds -= dt;
+
+                    var ceilSec = Math.ceil(state.remainingSeconds);
+                    if (ceilSec <= 5 && ceilSec >= 1 && ceilSec !== state.lastBeepSecond) {
+                        state.lastBeepSecond = ceilSec;
+                        playCountdownTick();
+                    }
+
+                    if (state.remainingSeconds <= 0) {
+                        state.remainingSeconds = 0;
+                        state.status = 'expired';
+                        if (state.activeTeam === 'A') state.completedTurnsA += 1;
+                        else state.completedTurnsB += 1;
+                        stopAnimationLoop();
+                        playCelebratoryBuzzer();
+                        renderGameUI();
+                        return;
+                    }
+                }
+
+                state.lastFrameTime = now;
+                renderGameUI();
+                state.rafId = requestAnimationFrame(animationTick);
+            }
+
+            function startTurn() {
+                unlockAudio();
+                state.status = 'running';
+                state.lastFrameTime = performance.now();
+                requestWakeLock();
+                playStartChime();
+                renderGameUI();
+                state.rafId = requestAnimationFrame(animationTick);
+            }
+
+            function pauseTurn() {
+                stopAnimationLoop();
+                state.status = 'paused';
+                playTone(440, 0.08, 'sine', 0.16);
+                renderGameUI();
+            }
+
+            // ==================================================================
+            // 8. NAVIGATION & CONTROL EVENT HANDLERS
+            // ==================================================================
+            btnStartGame.addEventListener('click', function () {
+                unlockAudio();
+                state.teamAName = inputTeamA.value.trim() || 'קבוצה א׳';
+                state.teamBName = inputTeamB.value.trim() || 'קבוצה ב׳';
+                state.turnNumber = 1;
+                state.completedTurnsA = 0;
+                state.completedTurnsB = 0;
+
+                screenHome.style.display = 'none';
+                screenGame.style.display = 'flex';
+
+                buildPomPomTrack();
+                setupTurn(state.startingTeam, false);
+                playTone(680, 0.09, 'triangle', 0.2);
+            });
+
+            btnGoHome.addEventListener('click', function () {
+                stopAnimationLoop();
+                document.body.classList.remove('mode-ready', 'mode-running', 'mode-paused', 'mode-urgent', 'time-expired');
+                screenGame.style.display = 'none';
+                screenHome.style.display = 'flex';
+                renderHomeUI();
+                playTone(480, 0.07, 'sine', 0.15);
+            });
+
+            btnMainControl.addEventListener('click', function () {
+                if (state.status === 'ready' || state.status === 'paused') {
+                    startTurn();
+                } else if (state.status === 'running') {
+                    pauseTurn();
+                } else if (state.status === 'expired') {
+                    var nextTeam = (state.activeTeam === 'A') ? 'B' : 'A';
+                    setupTurn(nextTeam, true);
+                    playTone(620, 0.09, 'triangle', 0.2);
+                }
+            });
+
+            btnResetTurn.addEventListener('click', function () {
+                unlockAudio();
+                setupTurn(state.activeTeam, false);
+                playTone(500, 0.08, 'sine', 0.16);
+            });
+
+            btnSwitchTurn.addEventListener('click', function () {
+                unlockAudio();
+                if (state.status === 'running' || state.status === 'paused') {
+                    if (state.activeTeam === 'A') state.completedTurnsA += 1;
+                    else state.completedTurnsB += 1;
+                }
+                var nextTeam = (state.activeTeam === 'A') ? 'B' : 'A';
+                setupTurn(nextTeam, true);
+                playTone(620, 0.09, 'triangle', 0.2);
+            });
+
+            function toggleMute() {
+                state.muted = !state.muted;
+                var icon = state.muted ? '🔇' : '🔊';
+                homeSoundBtn.textContent = icon;
+                gameSoundBtn.textContent = icon;
+                if (!state.muted) playTone(680, 0.08, 'sine', 0.2);
+            }
+
+            homeSoundBtn.addEventListener('click', toggleMute);
+            gameSoundBtn.addEventListener('click', toggleMute);
+
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden && state.status === 'running') {
+                    state.lastFrameTime = performance.now();
+                    requestWakeLock();
+                }
+            });
+
+            renderHomeUI();
+        })();
+    </script>
+</body>
+</html>
